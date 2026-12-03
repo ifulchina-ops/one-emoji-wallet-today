@@ -1,80 +1,80 @@
-// Wallet Overboard — one emoji for a wallet underwater after the crash.
-// The entry is the ring buoy: still afloat, begging for a lifeline.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// Bailing Out — one emoji for your wallet today: 🪣 (U+1FAA3 BUCKET)
+//
+// The metaphor: after BTC's -9.2% crash (3 Dec 2026), the wallet is taking
+// on water. 🪣 is the bucket you grab to bail — not panic-selling, not
+// freezing, just scooping water out bucket by bucket and staying afloat.
+// Practical, unglamorous, and exactly what a red day demands.
+//
+// This program writes the single grapheme 🪣 (no newline) to entry.txt in
+// both supported output locations, prints it, then reads it back and
+// verifies it: one grapheme cluster, codepoint 0x1faa3, 4 UTF-8 bytes,
+// and within the 1..280 length gate.
+
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-const ENTRY: string = "\u{1F6DF}";
-const WANTED_CODE_POINT: number = 0x1f6df;
+const EMOJI = "🪣"; // U+1FAA3 BUCKET — UTF-8 bytes f0 9f aa a3
+const EXPECTED_CODEPOINT = 0x1faa3;
+const EXPECTED_BYTE_LENGTH = 4;
 
-function graphemeCount(text: string): number {
-  const segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
-  let count = 0;
-  for (const _part of segmenter.segment(text)) {
-    count += 1;
+async function writeEntry(): Promise<string[]> {
+  const targets: string[] = [];
+  const envDir = process.env.MAKEFUN_OUTPUT_DIR;
+  if (envDir) {
+    targets.push(join(envDir, "entry.txt"));
   }
-  return count;
+  targets.push("/output/entry.txt");
+
+  for (const target of targets) {
+    const dir = target.slice(0, target.lastIndexOf("/"));
+    await mkdir(dir, { recursive: true });
+    // Exactly the emoji — no newline, no BOM, no extra whitespace.
+    await writeFile(target, EMOJI, { encoding: "utf8" });
+  }
+  return targets;
 }
 
-function checkEntry(text: string): void {
-  if (graphemeCount(text) !== 1) {
-    throw new Error("entry must hold exactly one grapheme");
+function verify(text: string): void {
+  // Gate: 1..280 characters.
+  if (text.length < 1 || text.length > 280) {
+    throw new Error(`length gate failed: ${text.length} not in 1..280`);
   }
-  const points = [...text];
-  if (points.length !== 1) {
-    throw new Error("entry must hold exactly one code point");
+  // Exactly one grapheme cluster.
+  const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  const graphemes = [...segmenter.segment(text)];
+  if (graphemes.length !== 1) {
+    throw new Error(`grapheme count ${graphemes.length} !== 1`);
   }
-  if (text.codePointAt(0) !== WANTED_CODE_POINT) {
-    throw new Error("entry code point drifted from U+1F6DF");
+  // Codepoint must be U+1FAA3.
+  const codepoint = text.codePointAt(0);
+  if (codepoint !== EXPECTED_CODEPOINT) {
+    throw new Error(
+      `codepoint 0x${codepoint?.toString(16)} !== 0x${EXPECTED_CODEPOINT.toString(16)}`
+    );
   }
-  if (points.length < 1 || points.length > 280) {
-    throw new Error("entry length outside the 1..280 gate");
+  // UTF-8 bytes must be exactly f0 9f aa a3 (length 4, no BOM/newline).
+  const bytes = Buffer.from(text, "utf8");
+  if (bytes.length !== EXPECTED_BYTE_LENGTH) {
+    throw new Error(`byte length ${bytes.length} !== ${EXPECTED_BYTE_LENGTH}`);
   }
-  if (text.trim().length === 0) {
-    throw new Error("entry is only white space");
-  }
-  if (Buffer.byteLength(text, "utf8") !== 4) {
-    throw new Error("entry must stay the bare 4-byte buoy, nothing attached");
-  }
-}
-
-function outputDirs(): string[] {
-  const dirs: string[] = [];
-  const fromEnv = process.env.MAKEFUN_OUTPUT_DIR;
-  if (fromEnv !== undefined && fromEnv.length > 0) {
-    dirs.push(fromEnv);
-  }
-  if (!dirs.includes("/output")) {
-    dirs.push("/output");
-  }
-  return dirs;
-}
-
-function writeVerified(dir: string): boolean {
-  const target = join(dir, "entry.txt");
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(target, ENTRY, "utf8");
-  const back = readFileSync(target, "utf8");
-  checkEntry(back);
-  return back === ENTRY;
-}
-
-function main(): void {
-  checkEntry(ENTRY);
-  let verified = 0;
-  for (const dir of outputDirs()) {
-    try {
-      if (writeVerified(dir)) {
-        verified += 1;
-      }
-    } catch (err) {
-      const why = err instanceof Error ? err.message : "unknown write failure";
-      process.stderr.write("skip " + dir + ": " + why + "\n");
+  const expectedBytes = [0xf0, 0x9f, 0xaa, 0xa3];
+  for (let i = 0; i < expectedBytes.length; i++) {
+    if (bytes[i] !== expectedBytes[i]) {
+      throw new Error(
+        `byte ${i} 0x${bytes[i].toString(16)} !== 0x${expectedBytes[i].toString(16)}`
+      );
     }
   }
-  if (verified === 0) {
-    throw new Error("no output directory holds a verified entry.txt");
-  }
-  process.stdout.write(ENTRY + "\n");
 }
 
-main();
+async function main(): Promise<void> {
+  const targets = await writeEntry();
+  process.stdout.write(EMOJI);
+  // Read back every written file and verify its contents.
+  for (const target of targets) {
+    const back = await readFile(target, { encoding: "utf8" });
+    verify(back);
+  }
+}
+
+await main();
