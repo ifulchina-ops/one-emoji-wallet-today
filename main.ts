@@ -1,57 +1,80 @@
-// When bitcoin slid hard on 3 December, shedding 9.2 percent
-// before the day was out, my wallet did not empty or vanish.
-// It turned the colour of deep ice and started to shiver,
-// stuck mid-panic: unwilling to sell into the fall, unwilling
-// to buy the dip, unwilling even to glance at the chart again.
-// One blue, trembling face says all of that at a glance, so
-// this little program writes that face out and then checks
-// its own handwriting to be sure nothing extra crept in.
+// Wallet Overboard — one emoji for a wallet underwater after the crash.
+// The entry is the ring buoy: still afloat, begging for a lifeline.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-const icyFace: string = "\u{1F976}";
-const icyCodePoint: number = 0x1f976;
-const outputName: string = "entry.txt";
-const defaultFolder: string = "/output";
-function folderOf(filePath: string): string {
-  const cut: number = filePath.lastIndexOf("/");
-  return cut > 0 ? filePath.slice(0, cut) : ".";
+import { join } from "node:path";
+
+const ENTRY: string = "\u{1F6DF}";
+const WANTED_CODE_POINT: number = 0x1f6df;
+
+function graphemeCount(text: string): number {
+  const segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
+  let count = 0;
+  for (const _part of segmenter.segment(text)) {
+    count += 1;
+  }
+  return count;
 }
-function gatherDestinations(): string[] {
-  const picked: string[] = [];
-  const envFolder: string | undefined = process.env.MAKEFUN_OUTPUT_DIR;
-  if (envFolder !== undefined && envFolder.trim() !== "") {
-    picked.push(`${envFolder.replace(/\/+$/, "")}/${outputName}`);
+
+function checkEntry(text: string): void {
+  if (graphemeCount(text) !== 1) {
+    throw new Error("entry must hold exactly one grapheme");
   }
-  picked.push(`${defaultFolder}/${outputName}`);
-  return picked;
-}
-function confirmLoneIcyGlyph(value: string, where: string): void {
-  if (value !== icyFace) {
-    throw new Error(`icy-wallet check failed at ${where}: not exactly the freezing face`);
+  const points = [...text];
+  if (points.length !== 1) {
+    throw new Error("entry must hold exactly one code point");
   }
-  const symbols: string[] = [...value];
-  if (symbols.length !== 1 || value.codePointAt(0) !== icyCodePoint) {
-    throw new Error(`icy-wallet check failed at ${where}: want a single U+1F976 symbol`);
+  if (text.codePointAt(0) !== WANTED_CODE_POINT) {
+    throw new Error("entry code point drifted from U+1F6DF");
   }
-  if (Buffer.byteLength(value, "utf8") !== 4) {
-    throw new Error(`icy-wallet check failed at ${where}: want exactly four UTF-8 bytes`);
+  if (points.length < 1 || points.length > 280) {
+    throw new Error("entry length outside the 1..280 gate");
   }
-  const splitter = new Intl.Segmenter("en", { granularity: "grapheme" });
-  const clusters: Intl.Segment[] = [...splitter.segment(value)];
-  if (clusters.length !== 1) {
-    throw new Error(`icy-wallet check failed at ${where}: want a single grapheme`);
+  if (text.trim().length === 0) {
+    throw new Error("entry is only white space");
   }
-  if (value.trim() === "" || value.length < 1 || value.length > 280) {
-    throw new Error(`icy-wallet check failed at ${where}: size outside 1..280`);
+  if (Buffer.byteLength(text, "utf8") !== 4) {
+    throw new Error("entry must stay the bare 4-byte buoy, nothing attached");
   }
 }
-const targets: string[] = gatherDestinations();
-for (const target of targets) {
-  mkdirSync(folderOf(target), { recursive: true });
-  writeFileSync(target, icyFace, "utf8");
+
+function outputDirs(): string[] {
+  const dirs: string[] = [];
+  const fromEnv = process.env.MAKEFUN_OUTPUT_DIR;
+  if (fromEnv !== undefined && fromEnv.length > 0) {
+    dirs.push(fromEnv);
+  }
+  if (!dirs.includes("/output")) {
+    dirs.push("/output");
+  }
+  return dirs;
 }
-process.stdout.write(icyFace);
-for (const target of targets) {
-  const readBack: string = readFileSync(target, "utf8");
-  confirmLoneIcyGlyph(readBack, target);
+
+function writeVerified(dir: string): boolean {
+  const target = join(dir, "entry.txt");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(target, ENTRY, "utf8");
+  const back = readFileSync(target, "utf8");
+  checkEntry(back);
+  return back === ENTRY;
 }
-confirmLoneIcyGlyph(icyFace, "the in-memory glyph");
+
+function main(): void {
+  checkEntry(ENTRY);
+  let verified = 0;
+  for (const dir of outputDirs()) {
+    try {
+      if (writeVerified(dir)) {
+        verified += 1;
+      }
+    } catch (err) {
+      const why = err instanceof Error ? err.message : "unknown write failure";
+      process.stderr.write("skip " + dir + ": " + why + "\n");
+    }
+  }
+  if (verified === 0) {
+    throw new Error("no output directory holds a verified entry.txt");
+  }
+  process.stdout.write(ENTRY + "\n");
+}
+
+main();
