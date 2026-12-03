@@ -1,63 +1,57 @@
-// One Emoji for Your Wallet Today
-// The program writes exactly one emoji to entry.txt:
-// the freezing face — a wallet frozen in fear today after
-// the -9.2% BTC crash of 3 Dec, blue and shaking, locked
-// in place. Frozen: it cannot move, cannot sell, cannot
-// even look at the chart. The balance is still there, but
-// the hand holding it has gone numb in the cold.
-// It is not empty and not gone; it is frozen solid while the
-// market keeps falling around it. No words, no letters, no
-// numbers, no trailing newline: one emoji only. After writing,
-// it reads the file back and refuses
-// to finish quietly if the output is anything other than that
-// single emoji, so a bad write can never slip through as a
-// valid-looking entry.
-
+// When bitcoin slid hard on 3 December, shedding 9.2 percent
+// before the day was out, my wallet did not empty or vanish.
+// It turned the colour of deep ice and started to shiver,
+// stuck mid-panic: unwilling to sell into the fall, unwilling
+// to buy the dip, unwilling even to glance at the chart again.
+// One blue, trembling face says all of that at a glance, so
+// this little program writes that face out and then checks
+// its own handwriting to be sure nothing extra crept in.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-
-const EMOJI = "\u{1F976}"; // freezing face, U+1F976
-const MAX_CHARS = 280; // the gate allows 1..280 characters
-
-function outputPaths(): string[] {
-  const paths = ["/output/entry.txt"];
-  const envDir = process.env.MAKEFUN_OUTPUT_DIR;
-  if (envDir && envDir.length > 0) {
-    paths.unshift(envDir.replace(/\/+$/, "") + "/entry.txt");
+const icyFace: string = "\u{1F976}";
+const icyCodePoint: number = 0x1f976;
+const outputName: string = "entry.txt";
+const defaultFolder: string = "/output";
+function folderOf(filePath: string): string {
+  const cut: number = filePath.lastIndexOf("/");
+  return cut > 0 ? filePath.slice(0, cut) : ".";
+}
+function gatherDestinations(): string[] {
+  const picked: string[] = [];
+  const envFolder: string | undefined = process.env.MAKEFUN_OUTPUT_DIR;
+  if (envFolder !== undefined && envFolder.trim() !== "") {
+    picked.push(`${envFolder.replace(/\/+$/, "")}/${outputName}`);
   }
-  return [...new Set(paths)];
+  picked.push(`${defaultFolder}/${outputName}`);
+  return picked;
 }
-
-function writeEntry(): void {
-  for (const path of outputPaths()) {
-    const dir = path.slice(0, path.lastIndexOf("/")) || "/";
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(path, EMOJI, "utf8");
+function confirmLoneIcyGlyph(value: string, where: string): void {
+  if (value !== icyFace) {
+    throw new Error(`icy-wallet check failed at ${where}: not exactly the freezing face`);
   }
-  process.stdout.write(EMOJI);
-}
-
-function countGraphemes(text: string): number {
-  const segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
-  return [...segmenter.segment(text)].length;
-}
-
-function verifyEntry(): void {
-  for (const path of outputPaths()) {
-    const written = readFileSync(path, "utf8");
-    if (written !== EMOJI) {
-      throw new Error("entry.txt does not hold the single chosen emoji");
-    }
-    if (countGraphemes(written) !== 1) {
-      throw new Error("entry.txt must hold exactly one emoji, nothing more");
-    }
-    if ([...written].length !== 1 || written.codePointAt(0) !== 0x1f976) {
-      throw new Error("entry.txt must be the single freezing-face codepoint");
-    }
-    if (written.length > MAX_CHARS || written.trim().length === 0) {
-      throw new Error("entry.txt is outside the 1..280 character gate");
-    }
+  const symbols: string[] = [...value];
+  if (symbols.length !== 1 || value.codePointAt(0) !== icyCodePoint) {
+    throw new Error(`icy-wallet check failed at ${where}: want a single U+1F976 symbol`);
+  }
+  if (Buffer.byteLength(value, "utf8") !== 4) {
+    throw new Error(`icy-wallet check failed at ${where}: want exactly four UTF-8 bytes`);
+  }
+  const splitter = new Intl.Segmenter("en", { granularity: "grapheme" });
+  const clusters: Intl.Segment[] = [...splitter.segment(value)];
+  if (clusters.length !== 1) {
+    throw new Error(`icy-wallet check failed at ${where}: want a single grapheme`);
+  }
+  if (value.trim() === "" || value.length < 1 || value.length > 280) {
+    throw new Error(`icy-wallet check failed at ${where}: size outside 1..280`);
   }
 }
-
-writeEntry();
-verifyEntry();
+const targets: string[] = gatherDestinations();
+for (const target of targets) {
+  mkdirSync(folderOf(target), { recursive: true });
+  writeFileSync(target, icyFace, "utf8");
+}
+process.stdout.write(icyFace);
+for (const target of targets) {
+  const readBack: string = readFileSync(target, "utf8");
+  confirmLoneIcyGlyph(readBack, target);
+}
+confirmLoneIcyGlyph(icyFace, "the in-memory glyph");

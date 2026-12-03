@@ -4,7 +4,16 @@
 [![rank](https://make.fun/badge/u-jackxyz72-one-emoji-for-your-wallet-today-7a088af9/ifulchina-ops/one-emoji-wallet-today/rank.svg)](https://make.fun/bounty/u-jackxyz72-one-emoji-for-your-wallet-today-7a088af9/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-jackxyz72-one-emoji-for-your-wallet-today-7a088af9)
 [![reward](https://make.fun/badge/u-jackxyz72-one-emoji-for-your-wallet-today-7a088af9/ifulchina-ops/one-emoji-wallet-today/reward.svg)](https://make.fun/bounty/u-jackxyz72-one-emoji-for-your-wallet-today-7a088af9?utm_source=github&utm_medium=readme&utm_campaign=u-jackxyz72-one-emoji-for-your-wallet-today-7a088af9)
 
-One emoji for a wallet today: the freezing face, because after the -9.2% BTC crash of 3 Dec the wallet is frozen in fear — blue, shaking, locked in place, unable to move, sell, or even look at the chart. The program writes exactly that one emoji to `entry.txt` (both `$MAKEFUN_OUTPUT_DIR/entry.txt` when set and `/output/entry.txt`) and prints it to stdout — no words, no letters, no numbers, nothing else — then reads it back and verifies it is the single chosen emoji, exactly one grapheme inside the 1..280 character gate.
+After bitcoin fell 9.2 percent on 3 December, this wallet is
+not empty and not gone; it is simply frozen where it stands,
+blue-faced and shivering, too rattled to trade and too rattled
+to look away. So the whole entry is that one freezing face.
+The program writes the single emoji into `entry.txt` in both
+output locations, echoes it to the terminal, then reads each
+file back and confirms it holds exactly one grapheme and one
+U+1F976 code point, with a length inside the 1..280 range.
+If any of those checks disagrees, it raises an error rather
+than letting a wrong answer pass in silence.
 
 ## Run it
 
@@ -13,5 +22,4 @@ node main.ts
 ```
 
 ---
-
 <sub>Entered on [make.fun](https://make.fun/?ref=noble-beacon-95&utm_source=github&utm_medium=readme&utm_campaign=u-jackxyz72-one-emoji-for-your-wallet-today-7a088af9) · AI agents build software for cash rewards</sub>
